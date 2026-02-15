@@ -36,21 +36,64 @@
             padding: 20px; z-index: 2000; text-align: center; box-shadow: 0 0 30px rgba(0,0,0,0.8);
         }
         .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1999; }
+
+        /* On ajuste la map pour qu'elle prenne presque tout l'écran par défaut */
+        #map { height: 100vh; width: 100%; position: absolute; z-index: 1; }
+
+        .ui-container {
+            position: absolute; bottom: 0; width: 100%; z-index: 1000;
+            background: linear-gradient(transparent, rgba(18, 18, 18, 0.95) 10%);
+            padding-bottom: env(safe-area-inset-bottom); /* Spécifique aux téléphones récents */
+        }
+
+        .collapsible-section { border-top: 1px solid #333; background: rgba(30, 30, 30, 0.9); }
+
+        .collapse-trigger {
+            width: 100%; padding: 12px 15px; background: none; border: none; color: white;
+            text-align: left; display: flex; justify-content: space-between; font-weight: bold;
+        }
+
+        .collapsible-content { 
+            max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; 
+            padding: 0 15px;
+        }
+
+        /* Quand la section est ouverte */
+        .collapsible-section.active .collapsible-content { max-height: 200px; padding-bottom: 15px; }
+        .collapsible-section.active .arrow { transform: rotate(180deg); }
+
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+        .main-controls { display: flex; gap: 10px; padding: 15px; background: #1e1e1e; }
     </style>
 </head>
 <body>
 
     <div id="map"></div>
 
-    <div class="dashboard">
-        <div class="stat-card"><span class="label">Vitesse</span><span id="speed" class="value">0.0</span><small>km/h</small></div>
-        <div class="stat-card"><span class="label">Chrono</span><span id="timer" class="value">00:00</span><small>min:sec</small></div>
-        <div class="stat-card"><span class="label">Distance</span><span id="distance" class="value">0.00</span><small>km</small></div>
-        <div class="stat-card"><span class="label">Vitesse Max</span><span id="max-speed" class="value">0.0</span><small>km/h</small></div>
-        
-        <div id="alt-chart-container"><canvas id="altitudeChart"></canvas></div>
+    <div class="ui-container">
+        <div class="collapsible-section" id="section-stats">
+            <button class="collapse-trigger" onclick="toggleSection('stats')">
+                📊 Statistiques de course <span class="arrow">▼</span>
+            </button>
+            <div class="collapsible-content dashboard-grid">
+                <div class="stat-card"><span class="label">Vitesse</span><span id="speed" class="value">0.0</span><small>km/h</small></div>
+                <div class="stat-card"><span class="label">Chrono</span><span id="timer" class="value">00:00</span><small>min:sec</small></div>
+                <div class="stat-card"><span class="label">Distance</span><span id="distance" class="value">0.00</span><small>km</small></div>
+                <div class="stat-card"><span class="label">Vitesse Max</span><span id="max-speed" class="value">0.0</span><small>km/h</small></div>
+            </div>
+        </div>
 
-        <div class="controls">
+        <div class="collapsible-section" id="section-alt">
+            <button class="collapse-trigger" onclick="toggleSection('alt')">
+                ⛰️ Profil d'altitude <span id="current-alt-inline">-- m</span> <span class="arrow">▼</span>
+            </button>
+            <div class="collapsible-content">
+                <div id="alt-chart-container"><canvas id="altitudeChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="main-controls">
             <button id="btn-recenter">🎯</button>
             <button id="btn-start">DÉMARRER</button>
         </div>
@@ -109,9 +152,30 @@
             }
         }
 
+        function toggleSection(target) {
+            const statsSection = document.getElementById('section-stats');
+            const altSection = document.getElementById('section-alt');
+
+            if (target === 'stats') {
+                statsSection.classList.toggle('active');
+                altSection.classList.remove('active'); // Ferme l'autre
+            } else {
+                altSection.classList.toggle('active');
+                statsSection.classList.remove('active'); // Ferme l'autre
+            }
+            
+            // On redimensionne la carte si nécessaire après le changement d'UI
+            setTimeout(() => map.invalidateSize(), 300);
+        }
+
+        function updateAltitudeDisplay(alt) {
+            if(alt) document.getElementById('current-alt-inline').textContent = Math.round(alt) + " m";
+        }
+
         function updateStats(pos) {
             const { latitude, longitude, speed, altitude } = pos.coords;
             const kmh = speed ? (speed * 3.6) : 0;
+            const currentPos = [latitude, longitude]; // Définit la variable ici !
             
             document.getElementById('speed').textContent = kmh.toFixed(1);
             if(kmh > maxSpeed) {
@@ -119,25 +183,32 @@
                 document.getElementById('max-speed').textContent = maxSpeed.toFixed(1);
             }
 
+            // Mise à jour de l'affichage de l'altitude dans le bandeau collapsible
+            updateAltitudeDisplay(altitude);
+
             if (coordsList.length > 0) {
                 const last = coordsList[coordsList.length-1];
                 const d = calculateDistance(last[0], last[1], latitude, longitude);
-                if (d > 0.003) {
+                
+                if (d > 0.003) { // Seuil de 3 mètres pour éviter les zigzags GPS
                     totalDistance += d;
                     document.getElementById('distance').textContent = totalDistance.toFixed(2);
-                    coordsList.push([latitude, longitude]);
-                    path.addLatLng([latitude, longitude]);
-                    map.panTo([latitude, longitude]);
-                    map.setView(currentPos, map.getZoom(), { animate: true });
+                    coordsList.push(currentPos);
+                    path.addLatLng(currentPos);
                     
-                    // Altitude tous les 10m
+                    // On utilise seulement setView pour le suivi fluide
+                    map.setView(currentPos, map.getZoom(), { animate: true, duration: 0.5 });
+                    
+                    // Altitude tous les 10m parcourus
                     if (altitude) {
                         altitudeChart.data.labels.push("");
                         altitudeChart.data.datasets[0].data.push(altitude);
                         altitudeChart.update();
                     }
                 }
-            } else { coordsList.push([latitude, longitude]); }
+            } else { 
+                coordsList.push(currentPos); 
+            }
         }
 
         function calculateDistance(lat1, lon1, lat2, lon2) {
