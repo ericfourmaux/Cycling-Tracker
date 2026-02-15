@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vélo Tracker Pro</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#ff3b30">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    
+    <style>
+        :root { --accent: #ff3b30; --bg: #121212; --card: #1e1e1e; }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; overflow: hidden; }
+        #map { height: 45vh; width: 100%; }
+        
+        .dashboard { height: 55vh; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 15px; box-sizing: border-box; }
+        .stat-card { background: var(--card); border-radius: 12px; padding: 10px; text-align: center; border: 1px solid #333; }
+        .label { font-size: 0.7rem; color: #888; text-transform: uppercase; }
+        .value { font-size: 1.5rem; font-weight: bold; display: block; color: var(--accent); }
+        
+        #alt-chart-container { grid-column: span 2; background: var(--card); border-radius: 12px; height: 100px; padding: 5px; }
+        .controls { grid-column: span 2; display: flex; gap: 10px; }
+        
+        button { flex: 1; padding: 15px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
+        #btn-start { background: #4cd964; color: black; }
+        #btn-recenter { background: #333; color: white; flex: 0.3; font-size: 1.5rem; }
+
+        /* Style de la Modale */
+        #modal-stats {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 80%; background: #222; border: 2px solid var(--accent); border-radius: 20px;
+            padding: 20px; z-index: 2000; text-align: center; box-shadow: 0 0 30px rgba(0,0,0,0.8);
+        }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1999; }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <div class="dashboard">
+        <div class="stat-card"><span class="label">Vitesse</span><span id="speed" class="value">0.0</span><small>km/h</small></div>
+        <div class="stat-card"><span class="label">Chrono</span><span id="timer" class="value">00:00</span><small>min:sec</small></div>
+        <div class="stat-card"><span class="label">Distance</span><span id="distance" class="value">0.00</span><small>km</small></div>
+        <div class="stat-card"><span class="label">Vitesse Max</span><span id="max-speed" class="value">0.0</span><small>km/h</small></div>
+        
+        <div id="alt-chart-container"><canvas id="altitudeChart"></canvas></div>
+
+        <div class="controls">
+            <button id="btn-recenter">🎯</button>
+            <button id="btn-start">DÉMARRER</button>
+        </div>
+    </div>
+
+    <div id="overlay" class="overlay"></div>
+    <div id="modal-stats">
+        <h2 style="color:var(--accent)">Session Terminée !</h2>
+        <p id="summary-text"></p>
+        <button onclick="closeModal()" style="background:var(--accent); color:white; width:100%">Fermer & Enregistrer</button>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        let map, path, watchId, altitudeChart, timerInterval;
+        let coordsList = [], altitudeData = [], totalDistance = 0, maxSpeed = 0, seconds = 0;
+        let isTracking = false;
+        let preferredZoom = 16;
+
+        // Init Carte
+        map = L.map('map', { zoomControl: false }).setView([0,0], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        path = L.polyline([], {color: '#ff3b30', weight: 6}).addTo(map);
+
+        // Init Graphique
+        const ctx = document.getElementById('altitudeChart').getContext('2d');
+        altitudeChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [{ data: [], borderColor: '#4cd964', fill: true, backgroundColor: 'rgba(76, 217, 100, 0.1)', tension: 0.4 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { color: '#333' } } } }
+        });
+
+        // Géoloc initiale
+        navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 16));
+
+        function startTimer() {
+            seconds = 0;
+            timerInterval = setInterval(() => {
+                seconds++;
+                let m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                let s = (seconds % 60).toString().padStart(2, '0');
+                document.getElementById('timer').textContent = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function toggleTracking() {
+            if (!isTracking) {
+                isTracking = true;
+                startTimer();
+                document.getElementById('btn-start').textContent = "ARRÊTER";
+                document.getElementById('btn-start').style.background = "#ff3b30";
+                watchId = navigator.geolocation.watchPosition(updateStats, null, { enableHighAccuracy: true });
+            } else {
+                stopTracking();
+            }
+        }
+
+        function updateStats(pos) {
+            const { latitude, longitude, speed, altitude } = pos.coords;
+            const kmh = speed ? (speed * 3.6) : 0;
+            
+            document.getElementById('speed').textContent = kmh.toFixed(1);
+            if(kmh > maxSpeed) {
+                maxSpeed = kmh;
+                document.getElementById('max-speed').textContent = maxSpeed.toFixed(1);
+            }
+
+            if (coordsList.length > 0) {
+                const last = coordsList[coordsList.length-1];
+                const d = calculateDistance(last[0], last[1], latitude, longitude);
+                if (d > 0.003) {
+                    totalDistance += d;
+                    document.getElementById('distance').textContent = totalDistance.toFixed(2);
+                    coordsList.push([latitude, longitude]);
+                    path.addLatLng([latitude, longitude]);
+                    map.panTo([latitude, longitude]);
+                    map.setView(currentPos, map.getZoom(), { animate: true });
+                    
+                    // Altitude tous les 10m
+                    if (altitude) {
+                        altitudeChart.data.labels.push("");
+                        altitudeChart.data.datasets[0].data.push(altitude);
+                        altitudeChart.update();
+                    }
+                }
+            } else { coordsList.push([latitude, longitude]); }
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2-lat1)*Math.PI/180;
+            const dLon = (lon2-lon1)*Math.PI/180;
+            const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+
+        function stopTracking() {
+            clearInterval(timerInterval);
+            navigator.geolocation.clearWatch(watchId);
+            isTracking = false;
+            
+            // Affichage Modale
+            const summary = `Distance : ${totalDistance.toFixed(2)} km\nVitesse Max : ${maxSpeed.toFixed(1)} km/h\nTemps : ${document.getElementById('timer').textContent}`;
+            document.getElementById('summary-text').innerText = summary;
+            document.getElementById('modal-stats').style.display = 'block';
+            document.getElementById('overlay').style.display = 'block';
+
+            // Sauvegarde LocalStorage
+            const session = { date: new Date().toLocaleDateString(), distance: totalDistance, maxSpeed: maxSpeed };
+            let history = JSON.parse(localStorage.getItem('bike_sessions') || "[]");
+            history.push(session);
+            localStorage.setItem('bike_sessions', JSON.stringify(history));
+        }
+
+        function closeModal() {
+            document.getElementById('modal-stats').style.display = 'none';
+            document.getElementById('overlay').style.display = 'none';
+            location.reload(); // Reset pour la prochaine course
+        }
+
+        document.getElementById('btn-start').addEventListener('click', toggleTracking);
+        document.getElementById('btn-recenter').addEventListener('click', () => {
+            if (coordsList.length > 0) {
+                const lastPos = coordsList[coordsList.length - 1];
+                
+                // On met à jour le zoom préféré avec celui que tu as actuellement à l'écran
+                preferredZoom = map.getZoom(); 
+                
+                map.setView(lastPos, preferredZoom, {
+                    animate: true,
+                    pan: { duration: 0.8 }
+                });
+            }
+        });
+    </script>
+</body>
+</html>

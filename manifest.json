@@ -1,0 +1,16 @@
+{
+  "name": "Vélo Tracker Pro",
+  "short_name": "VeloTracker",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#ff3b30",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3163/3163181.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
