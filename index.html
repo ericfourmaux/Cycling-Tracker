@@ -14,57 +14,57 @@
     
     <style>
         :root { --accent: #ff3b30; --bg: #121212; --card: #1e1e1e; }
-        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; overflow: hidden; }
-        #map { height: 45vh; width: 100%; }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; overflow: hidden; -webkit-tap-highlight-color: transparent; }
         
-        .dashboard { height: 55vh; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 15px; box-sizing: border-box; }
-        .stat-card { background: var(--card); border-radius: 12px; padding: 10px; text-align: center; border: 1px solid #333; }
-        .label { font-size: 0.7rem; color: #888; text-transform: uppercase; }
-        .value { font-size: 1.5rem; font-weight: bold; display: block; color: var(--accent); }
-        
-        #alt-chart-container { grid-column: span 2; background: var(--card); border-radius: 12px; height: 100px; padding: 5px; }
-        .controls { grid-column: span 2; display: flex; gap: 10px; }
-        
-        button { flex: 1; padding: 15px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
-        #btn-start { background: #4cd964; color: black; }
-        #btn-recenter { background: #333; color: white; flex: 0.3; font-size: 1.5rem; }
-
-        /* Style de la Modale */
-        #modal-stats {
-            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            width: 80%; background: #222; border: 2px solid var(--accent); border-radius: 20px;
-            padding: 20px; z-index: 2000; text-align: center; box-shadow: 0 0 30px rgba(0,0,0,0.8);
-        }
-        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1999; }
-
-        /* On ajuste la map pour qu'elle prenne presque tout l'écran par défaut */
         #map { height: 100vh; width: 100%; position: absolute; z-index: 1; }
 
         .ui-container {
             position: absolute; bottom: 0; width: 100%; z-index: 1000;
-            background: linear-gradient(transparent, rgba(18, 18, 18, 0.95) 10%);
-            padding-bottom: env(safe-area-inset-bottom); /* Spécifique aux téléphones récents */
+            background: linear-gradient(transparent, rgba(18, 18, 18, 0.98) 15%);
+            padding-bottom: env(safe-area-inset-bottom);
         }
 
-        .collapsible-section { border-top: 1px solid #333; background: rgba(30, 30, 30, 0.9); }
-
+        .collapsible-section { border-top: 1px solid #333; background: rgba(30, 30, 30, 0.95); backdrop-filter: blur(5px); }
         .collapse-trigger {
             width: 100%; padding: 12px 15px; background: none; border: none; color: white;
-            text-align: left; display: flex; justify-content: space-between; font-weight: bold;
+            text-align: left; display: flex; justify-content: space-between; font-weight: bold; align-items: center;
         }
-
-        .collapsible-content { 
-            max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; 
-            padding: 0 15px;
-        }
-
-        /* Quand la section est ouverte */
-        .collapsible-section.active .collapsible-content { max-height: 200px; padding-bottom: 15px; }
+        .collapsible-content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease-out; padding: 0 15px; }
+        .collapsible-section.active .collapsible-content { max-height: 250px; padding-bottom: 15px; }
         .collapsible-section.active .arrow { transform: rotate(180deg); }
 
         .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .stat-card { background: var(--card); border-radius: 12px; padding: 10px; text-align: center; border: 1px solid #333; }
+        .label { font-size: 0.7rem; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+        .value { font-size: 1.5rem; font-weight: bold; display: block; color: var(--accent); }
+        #alt-chart-container { background: var(--card); border-radius: 12px; height: 100px; padding: 5px; margin-top: 5px; }
 
         .main-controls { display: flex; gap: 10px; padding: 15px; background: #1e1e1e; }
+        button { flex: 1; padding: 18px; border-radius: 12px; border: none; font-weight: bold; cursor: pointer; transition: opacity 0.2s; }
+        button:active { opacity: 0.7; }
+        
+        #btn-start { background: #4cd964; color: black; font-size: 1.1rem; }
+        #btn-recenter { background: #333; color: white; flex: 0.25; font-size: 1.4rem; }
+        #btn-lock { background: #5856d6; color: white; flex: 0.25; font-size: 1.2rem; }
+
+        #lock-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,1); z-index: 9999;
+            flex-direction: column; justify-content: center; align-items: center;
+            color: white; text-align: center;
+        }
+        #btn-unlock { 
+            background: var(--accent); margin-top: 30px; width: 220px; font-size: 1.1rem;
+            user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        }
+
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1999; }
+        #modal-stats {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 85%; background: #222; border: 2px solid var(--accent); border-radius: 20px;
+            padding: 20px; z-index: 2000; text-align: center;
+        }
+        #modal-alt-chart-container { height: 150px; margin: 15px 0; background: #111; border-radius: 8px; }
     </style>
 </head>
 <body>
@@ -74,7 +74,7 @@
     <div class="ui-container">
         <div class="collapsible-section" id="section-stats">
             <button class="collapse-trigger" onclick="toggleSection('stats')">
-                📊 Statistiques de course <span class="arrow">▼</span>
+                <span>📊 STATISTIQUES</span> <span class="arrow">▼</span>
             </button>
             <div class="collapsible-content dashboard-grid">
                 <div class="stat-card"><span class="label">Vitesse</span><span id="speed" class="value">0.0</span><small>km/h</small></div>
@@ -86,7 +86,7 @@
 
         <div class="collapsible-section" id="section-alt">
             <button class="collapse-trigger" onclick="toggleSection('alt')">
-                ⛰️ Profil d'altitude <span id="current-alt-inline">-- m</span> <span class="arrow">▼</span>
+                <span>⛰️ ALTITUDE : <span id="current-alt-inline">-- m</span></span> <span class="arrow">▼</span>
             </button>
             <div class="collapsible-content">
                 <div id="alt-chart-container"><canvas id="altitudeChart"></canvas></div>
@@ -94,113 +94,117 @@
         </div>
 
         <div class="main-controls">
-            <button id="btn-recenter">🎯</button>
+            <button id="btn-recenter" title="Recentrer">🎯</button>
+            <button id="btn-lock" title="Verrouiller">🔒</button>
             <button id="btn-start">DÉMARRER</button>
         </div>
     </div>
 
+    <div id="lock-overlay">
+        <div style="font-size: 4rem; opacity: 0.5;">🔒</div>
+        <h2 style="margin: 20px 0 5px;">ÉCRAN VERROUILLÉ</h2>
+        <p style="color: #666; margin-bottom: 20px;">Protection contre les clics accidentels</p>
+        <button id="btn-unlock">MAINTENIR POUR OUVRIR</button>
+    </div>
+
     <div id="overlay" class="overlay"></div>
     <div id="modal-stats">
-        <h2 style="color:var(--accent)">Session Terminée !</h2>
-        <p id="summary-text"></p>
-        <button onclick="closeModal()" style="background:var(--accent); color:white; width:100%">Fermer & Enregistrer</button>
+        <h2 style="color:var(--accent); margin: 0 0 15px;">🏁 Session terminée</h2>
+        <p id="summary-text" style="line-height: 1.6; font-size: 1.1rem;"></p>
+        <div id="modal-alt-chart-container"><canvas id="modalAltitudeChart"></canvas></div>
+        <button onclick="exportData()" style="background:#4cd964; color:black; width:100%; margin-bottom:10px">EXPORTER .TXT</button>
+        <button onclick="closeModal()" style="background:#444; color:white; width:100%">RETOUR</button>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
     <script>
-        let map, path, watchId, altitudeChart, timerInterval;
+        let map, path, watchId, altitudeChart, modalAltitudeChart, timerInterval, wakeLock = null;
         let coordsList = [], altitudeData = [], totalDistance = 0, maxSpeed = 0, seconds = 0;
         let isTracking = false;
-        let preferredZoom = 16;
 
         // Init Carte
-        map = L.map('map', { zoomControl: false }).setView([0,0], 2);
+        map = L.map('map', { zoomControl: false }).setView([48.85, 2.34], 13);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
-        path = L.polyline([], {color: '#ff3b30', weight: 6}).addTo(map);
+        path = L.polyline([], {color: '#ff3b30', weight: 6, lineJoin: 'round'}).addTo(map);
 
-        // Init Graphique
+        // Init Chart
         const ctx = document.getElementById('altitudeChart').getContext('2d');
         altitudeChart = new Chart(ctx, {
             type: 'line',
-            data: { labels: [], datasets: [{ data: [], borderColor: '#4cd964', fill: true, backgroundColor: 'rgba(76, 217, 100, 0.1)', tension: 0.4 }] },
-            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { color: '#333' } } } }
+            data: { labels: [], datasets: [{ data: [], borderColor: '#4cd964', fill: true, backgroundColor: 'rgba(76, 217, 100, 0.1)', tension: 0.3, pointRadius: 0 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { color: '#333' }, ticks: { color: '#888', font: { size: 9 } } } } }
         });
 
-        // Géoloc initiale
-        navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 16));
-
-        function startTimer() {
-            seconds = 0;
-            timerInterval = setInterval(() => {
-                seconds++;
-                let m = Math.floor(seconds / 60).toString().padStart(2, '0');
-                let s = (seconds % 60).toString().padStart(2, '0');
-                document.getElementById('timer').textContent = `${m}:${s}`;
-            }, 1000);
+        // WakeLock pour empêcher l'écran de s'éteindre
+        async function requestWakeLock() {
+            try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } 
+            catch (err) { console.error(`${err.name}, ${err.message}`); }
         }
 
+        // Géoloc Initiale
+        navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 16));
+
+        // Verrouillage
+        const unlockBtn = document.getElementById('btn-unlock');
+        let lockTimer;
+        const startUnlock = () => { 
+            unlockBtn.style.transform = "scale(0.95)";
+            lockTimer = setTimeout(() => { document.getElementById('lock-overlay').style.display = 'none'; }, 1500); 
+        };
+        const stopUnlock = () => { 
+            unlockBtn.style.transform = "scale(1)";
+            clearTimeout(lockTimer); 
+        };
+
+        document.getElementById('btn-lock').addEventListener('click', () => { if(isTracking) document.getElementById('lock-overlay').style.display = 'flex'; });
+        ['mousedown', 'touchstart'].forEach(e => unlockBtn.addEventListener(e, startUnlock));
+        ['mouseup', 'touchend', 'mouseleave'].forEach(e => unlockBtn.addEventListener(e, stopUnlock));
+
+        // Tracking
         function toggleTracking() {
             if (!isTracking) {
                 isTracking = true;
-                startTimer();
+                requestWakeLock();
                 document.getElementById('btn-start').textContent = "ARRÊTER";
                 document.getElementById('btn-start').style.background = "#ff3b30";
                 watchId = navigator.geolocation.watchPosition(updateStats, null, { enableHighAccuracy: true });
+                timerInterval = setInterval(() => {
+                    seconds++;
+                    let m = Math.floor(seconds / 60).toString().padStart(2, '0');
+                    let s = (seconds % 60).toString().padStart(2, '0');
+                    document.getElementById('timer').textContent = `${m}:${s}`;
+                }, 1000);
             } else {
                 stopTracking();
             }
         }
 
-        function toggleSection(target) {
-            const statsSection = document.getElementById('section-stats');
-            const altSection = document.getElementById('section-alt');
-
-            if (target === 'stats') {
-                statsSection.classList.toggle('active');
-                altSection.classList.remove('active'); // Ferme l'autre
-            } else {
-                altSection.classList.toggle('active');
-                statsSection.classList.remove('active'); // Ferme l'autre
-            }
-            
-            // On redimensionne la carte si nécessaire après le changement d'UI
-            setTimeout(() => map.invalidateSize(), 300);
-        }
-
-        function updateAltitudeDisplay(alt) {
-            if(alt) document.getElementById('current-alt-inline').textContent = Math.round(alt) + " m";
-        }
-
         function updateStats(pos) {
             const { latitude, longitude, speed, altitude } = pos.coords;
             const kmh = speed ? (speed * 3.6) : 0;
-            const currentPos = [latitude, longitude]; // Définit la variable ici !
+            const currentPos = [latitude, longitude];
             
             document.getElementById('speed').textContent = kmh.toFixed(1);
             if(kmh > maxSpeed) {
                 maxSpeed = kmh;
                 document.getElementById('max-speed').textContent = maxSpeed.toFixed(1);
             }
-
-            // Mise à jour de l'affichage de l'altitude dans le bandeau collapsible
-            updateAltitudeDisplay(altitude);
+            if(altitude !== null) document.getElementById('current-alt-inline').textContent = Math.round(altitude) + " m";
 
             if (coordsList.length > 0) {
                 const last = coordsList[coordsList.length-1];
                 const d = calculateDistance(last[0], last[1], latitude, longitude);
                 
-                if (d > 0.003) { // Seuil de 3 mètres pour éviter les zigzags GPS
+                if (d > 0.005) { // Seuil 5m pour filtrer le bruit GPS
                     totalDistance += d;
                     document.getElementById('distance').textContent = totalDistance.toFixed(2);
                     coordsList.push(currentPos);
                     path.addLatLng(currentPos);
+                    map.panTo(currentPos);
                     
-                    // On utilise seulement setView pour le suivi fluide
-                    map.setView(currentPos, map.getZoom(), { animate: true, duration: 0.5 });
-                    
-                    // Altitude tous les 10m parcourus
-                    if (altitude) {
+                    if (altitude !== null) {
+                        altitudeData.push({ dist: totalDistance, alt: altitude });
                         altitudeChart.data.labels.push("");
                         altitudeChart.data.datasets[0].data.push(altitude);
                         altitudeChart.update();
@@ -208,6 +212,7 @@
                 }
             } else { 
                 coordsList.push(currentPos); 
+                if(altitude !== null) altitudeData.push({ dist: 0, alt: altitude });
             }
         }
 
@@ -219,44 +224,56 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
         }
 
+        function toggleSection(target) {
+            ['stats', 'alt'].forEach(s => {
+                const el = document.getElementById('section-' + s);
+                s === target ? el.classList.toggle('active') : el.classList.remove('active');
+            });
+            setTimeout(() => map.invalidateSize(), 300);
+        }
+
         function stopTracking() {
             clearInterval(timerInterval);
             navigator.geolocation.clearWatch(watchId);
+            if(wakeLock) wakeLock.release();
             isTracking = false;
             
-            // Affichage Modale
-            const summary = `Distance : ${totalDistance.toFixed(2)} km\nVitesse Max : ${maxSpeed.toFixed(1)} km/h\nTemps : ${document.getElementById('timer').textContent}`;
-            document.getElementById('summary-text').innerText = summary;
+            document.getElementById('summary-text').innerHTML = `<b>Distance :</b> ${totalDistance.toFixed(2)} km<br><b>Vitesse Max :</b> ${maxSpeed.toFixed(1)} km/h<br><b>Temps :</b> ${document.getElementById('timer').textContent}`;
             document.getElementById('modal-stats').style.display = 'block';
             document.getElementById('overlay').style.display = 'block';
 
-            // Sauvegarde LocalStorage
-            const session = { date: new Date().toLocaleDateString(), distance: totalDistance, maxSpeed: maxSpeed };
-            let history = JSON.parse(localStorage.getItem('bike_sessions') || "[]");
-            history.push(session);
-            localStorage.setItem('bike_sessions', JSON.stringify(history));
+            const modalCtx = document.getElementById('modalAltitudeChart').getContext('2d');
+            if(modalAltitudeChart) modalAltitudeChart.destroy();
+            modalAltitudeChart = new Chart(modalCtx, {
+                type: 'line',
+                data: { labels: altitudeChart.data.labels, datasets: [{ data: altitudeChart.data.datasets[0].data, borderColor: '#4cd964', fill: true, backgroundColor: 'rgba(76, 217, 100, 0.1)', tension: 0.3, pointRadius: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { grid: { color: '#333' } } } }
+            });
         }
 
-        function closeModal() {
-            document.getElementById('modal-stats').style.display = 'none';
-            document.getElementById('overlay').style.display = 'none';
-            location.reload(); // Reset pour la prochaine course
+        function exportData() {
+            let text = `--- VELO TRACKER PRO ---\nDate: ${new Date().toLocaleString()}\nDistance: ${totalDistance.toFixed(2)} km\nVit Max: ${maxSpeed.toFixed(1)} km/h\n\nPROFIL ALTITUDE:\nDist(km)\tAlt(m)\n`;
+            altitudeData.forEach(p => { text += `${p.dist.toFixed(3)}\t${p.alt.toFixed(1)}\n`; });
+            const blob = new Blob([text], { type: 'text/plain' });
+            const anchor = document.createElement('a');
+            anchor.download = `Velo_Export_${Date.now()}.txt`;
+            anchor.href = URL.createObjectURL(blob);
+            anchor.click();
         }
+
+        function closeModal() { location.reload(); }
 
         document.getElementById('btn-start').addEventListener('click', toggleTracking);
         document.getElementById('btn-recenter').addEventListener('click', () => {
-            if (coordsList.length > 0) {
-                const lastPos = coordsList[coordsList.length - 1];
-                
-                // On met à jour le zoom préféré avec celui que tu as actuellement à l'écran
-                preferredZoom = map.getZoom(); 
-                
-                map.setView(lastPos, preferredZoom, {
-                    animate: true,
-                    pan: { duration: 0.8 }
-                });
-            }
+            if (coordsList.length > 0) map.setView(coordsList[coordsList.length - 1], map.getZoom());
         });
+
+        // Service Worker pour le mode 'hors-ligne'
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js')
+            .then(() => console.log("Mode Hors-ligne prêt !"))
+            .catch(err => console.log("Erreur SW:", err));
+        }
     </script>
 </body>
 </html>
