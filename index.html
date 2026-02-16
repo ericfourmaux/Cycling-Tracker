@@ -54,17 +54,17 @@
             color: white; text-align: center;
         }
         #btn-unlock { 
-            background: var(--accent); margin-top: 30px; width: 220px; font-size: 1.1rem;
+            background: var(--accent); margin-top: 30px; width: 220px; flex: inherit; font-size: 1.1rem;
             user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
         }
-
-        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1999; }
         #modal-stats {
             display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
             width: 85%; background: #222; border: 2px solid var(--accent); border-radius: 20px;
             padding: 20px; z-index: 2000; text-align: center;
         }
         #modal-alt-chart-container { height: 150px; margin: 15px 0; background: #111; border-radius: 8px; }
+
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1999; }
     </style>
 </head>
 <body>
